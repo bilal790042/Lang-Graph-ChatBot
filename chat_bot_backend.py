@@ -16,6 +16,7 @@ class Graph_state(TypedDict):
     # in state of graph i need to add and have messages btw users and ai thing
     messages: Annotated[list[BaseMessage], add_messages]
     # now i have a state of graph with ability to add message to a list with add_message function
+    chat_name: str
 
 graph = StateGraph(Graph_state)
 
@@ -31,10 +32,12 @@ model = ChatHuggingFace(llm = llm)
 # now i have my model need to add edges and node to graph but i need a function for it before it
 def chat_node(state: Graph_state):
     # here i need to extract the messages item and send it to llm
-    message_var = state['messages']
-    response = model.invoke(message_var)
-
-    return {'messages': [response]}
+    if not state.get('chat_name'):
+        message_first = state['messages'][-1].content[:30]
+        state['chat_name'] = f'Chat about: {message_first}'
+    
+    response = model.invoke(state['messages'])
+    return {'messages': [response], 'chat_name': state['chat_name']}
 
 graph.add_node('chat_node', chat_node)
 graph.add_edge(START, 'chat_node')
@@ -44,3 +47,12 @@ graph.add_edge('chat_node', END)
 checkpointer = InMemorySaver()
 
 chatbot = graph.compile(checkpointer=checkpointer)
+
+# print(chatbot.get_state(cofig = {'configurable': thread }))
+
+# CONFIG = {'configurable': {'thread_id': 'thread-1'}}
+# res = chatbot.invoke(
+#     {'messages': [HumanMessage(content='what is oxygen')]},
+#     config = CONFIG, 
+# )
+# print(chatbot.get_state(config=CONFIG))
